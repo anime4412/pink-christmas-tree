@@ -238,8 +238,326 @@
     }
 
     body.clean-mode #controls-dock,
-    body.clean-mode #music-popover {
+    body.clean-mode #music-popover,
+    body.clean-mode #photo-popover {
       display: none !important;
+    }
+
+    /* Floating 3D Polaroid Photos Orbit Layer */
+    #photo-orbit-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 6;
+      overflow: hidden;
+    }
+
+    .float-photo {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 92px;
+      padding: 5px 5px 14px 5px;
+      border-radius: 7px;
+      background: rgba(255, 245, 250, 0.94);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 148, 200, 0.45);
+      pointer-events: auto;
+      cursor: pointer;
+      will-change: transform, opacity;
+      transform-origin: center center;
+      transition: box-shadow 0.2s ease;
+    }
+
+    .float-photo:hover {
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72), 0 0 26px rgba(255, 148, 200, 0.88);
+    }
+
+    .float-photo img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: 4px;
+      display: block;
+      background: #170d1d;
+    }
+
+    .float-photo-cap {
+      font-size: 8.5px;
+      color: #7a4b63;
+      text-align: center;
+      margin-top: 4px;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: "Noto Serif SC", system-ui, sans-serif;
+    }
+
+    /* Compact Glassmorphic Photo Manager Popover */
+    #photo-popover {
+      position: fixed;
+      right: clamp(14px, 2vw, 28px);
+      bottom: 72px;
+      width: min(312px, calc(100vw - 28px));
+      z-index: 31;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 15px;
+      border-radius: 16px;
+      background: rgba(18, 12, 24, 0.92);
+      border: 1px solid rgba(255, 180, 216, 0.26);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72), 0 0 32px rgba(255, 130, 195, 0.14);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #fff2f8;
+      font-family: "Noto Serif SC", system-ui, sans-serif;
+    }
+
+    #photo-popover.open {
+      display: flex;
+    }
+
+    .photo-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .photo-head-sub {
+      font-size: 11px;
+      color: rgba(255, 210, 234, 0.65);
+      margin-left: 6px;
+      font-weight: 400;
+    }
+
+    #photo-close-btn {
+      border: none;
+      background: transparent;
+      color: rgba(255, 220, 238, 0.65);
+      font-size: 18px;
+      cursor: pointer;
+      line-height: 1;
+      padding: 2px 4px;
+    }
+
+    #photo-close-btn:hover {
+      color: #ffffff;
+    }
+
+    #btn-upload-photos {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px dashed rgba(255, 180, 216, 0.38);
+      background: rgba(255, 255, 255, 0.035);
+      color: #ffe2f0;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    #btn-upload-photos:hover {
+      background: rgba(255, 148, 200, 0.15);
+      border-color: rgba(255, 175, 215, 0.68);
+    }
+
+    .photo-url-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    #inp-photo-url {
+      flex: 1;
+      min-width: 0;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 180, 216, 0.22);
+      background: rgba(8, 5, 12, 0.78);
+      color: #fff6fa;
+      padding: 6px 9px;
+      font-size: 11.5px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    #inp-photo-url:focus {
+      border-color: rgba(255, 150, 202, 0.72);
+    }
+
+    #btn-add-photo-url {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 180, 216, 0.3);
+      background: rgba(255, 148, 200, 0.22);
+      color: #ffffff;
+      font-size: 11.5px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    #btn-add-photo-url:hover {
+      background: rgba(255, 148, 200, 0.36);
+    }
+
+    .photo-actions-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .photo-mini-btn {
+      flex: 1;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 180, 216, 0.22);
+      background: rgba(255, 255, 255, 0.04);
+      color: #ffe6f2;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background 0.18s ease;
+    }
+
+    .photo-mini-btn:hover {
+      background: rgba(255, 148, 200, 0.18);
+    }
+
+    .photo-thumbs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      max-height: 132px;
+      overflow-y: auto;
+    }
+
+    .photo-thumb {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 7px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 180, 216, 0.24);
+      background: rgba(8, 5, 12, 0.8);
+      cursor: pointer;
+    }
+
+    .photo-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .photo-thumb-del {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(14, 8, 18, 0.82);
+      color: #ffe4f2;
+      font-size: 11px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .photo-thumb-del:hover {
+      background: rgba(255, 90, 150, 0.9);
+      color: #ffffff;
+    }
+
+    #photo-status {
+      font-size: 11px;
+      color: rgba(255, 198, 226, 0.85);
+      min-height: 14px;
+      line-height: 1.35;
+    }
+
+    /* Fullscreen Photo Lightbox */
+    #photo-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(4, 2, 8, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    #photo-lightbox.open {
+      display: flex;
+    }
+
+    .lightbox-card {
+      position: relative;
+      max-width: min(88vw, 560px);
+      padding: 12px 12px 24px 12px;
+      border-radius: 12px;
+      background: rgba(255, 246, 251, 0.97);
+      box-shadow: 0 24px 72px rgba(0, 0, 0, 0.85), 0 0 42px rgba(255, 148, 200, 0.45);
+      text-align: center;
+    }
+
+    #lightbox-img {
+      display: block;
+      max-width: min(82vw, 536px);
+      max-height: 70vh;
+      object-fit: contain;
+      border-radius: 7px;
+      background: #140b18;
+    }
+
+    #lightbox-caption {
+      margin-top: 10px;
+      font-size: 13.5px;
+      color: #6b3b55;
+      font-family: "Noto Serif SC", system-ui, sans-serif;
+    }
+
+    .lightbox-nav,
+    #lightbox-close {
+      position: fixed;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 180, 216, 0.35);
+      background: rgba(20, 12, 26, 0.82);
+      color: #fff2f8;
+      font-size: 20px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox-nav:hover,
+    #lightbox-close:hover {
+      background: rgba(255, 148, 200, 0.35);
+    }
+
+    #lightbox-close {
+      top: 18px;
+      right: 20px;
+    }
+
+    #lightbox-prev {
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    #lightbox-next {
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%);
     }
 
     /* Compact Glassmorphic Music Picker Popover */
@@ -696,7 +1014,8 @@
         line-height: 1.62;
       }
 
-      #music-popover {
+      #music-popover,
+      #photo-popover {
         left: 50%;
         right: auto;
         transform: translateX(-50%);
@@ -708,6 +1027,7 @@
 </head>
 <body>
   <canvas id="gl-canvas"></canvas>
+  <div id="photo-orbit-layer" aria-label="Floating Photos"></div>
 
   <aside id="code-panel" aria-label="noel.js">
     <div id="code-header">noel.js</div>
@@ -729,10 +1049,41 @@
   <nav id="controls-dock" aria-label="Controls">
     <button id="btn-replay" class="dock-btn" title="Phát lại (Replay)" aria-label="Replay">↻</button>
     <button id="btn-audio" class="dock-btn" title="Chọn nhạc nền (Music)" aria-label="Toggle Music">♪</button>
+    <button id="btn-photos" class="dock-btn" title="Thêm ảnh lơ lửng quanh cây (Photos)" aria-label="Floating Photos">🖼</button>
     <button id="btn-scatter" class="dock-btn" title="Bung hạt sao / Tụ thành cây (Space)" aria-label="Scatter / Gather">✦</button>
     <button id="btn-theme" class="dock-btn" title="Đổi bảng màu (Palette)" aria-label="Cycle Palette">◈</button>
     <button id="btn-custom" class="dock-btn" title="Tùy chỉnh lời chúc & Link gửi tặng" aria-label="Customize">✎</button>
   </nav>
+
+  <input type="file" id="inp-photo-files" accept="image/*" multiple style="display: none" />
+
+  <section id="photo-popover" aria-label="Ảnh kỷ niệm lơ lửng">
+    <div class="photo-head">
+      <div>Ảnh lơ lửng <span class="photo-head-sub" id="photo-count-label">(0/12)</span></div>
+      <button type="button" id="photo-close-btn" aria-label="Close">×</button>
+    </div>
+    <button type="button" id="btn-upload-photos">📷 Tải ảnh từ máy (chọn nhiều ảnh)</button>
+    <div class="photo-url-row">
+      <input id="inp-photo-url" type="url" placeholder="Hoặc dán link ảnh (.jpg, .png)..." />
+      <button type="button" id="btn-add-photo-url">Thêm</button>
+    </div>
+    <div class="photo-actions-row">
+      <button type="button" class="photo-mini-btn" id="btn-demo-photos">✨ Ảnh mẫu thử</button>
+      <button type="button" class="photo-mini-btn" id="btn-clear-photos">🗑 Xóa hết</button>
+    </div>
+    <div class="photo-thumbs" id="photo-thumbs"></div>
+    <div id="photo-status">Mẹo: Nhấn vào khung ảnh đang bay để phóng to.</div>
+  </section>
+
+  <div id="photo-lightbox" role="dialog" aria-modal="true" aria-label="Xem ảnh phóng to">
+    <button type="button" id="lightbox-close" aria-label="Close">×</button>
+    <button type="button" class="lightbox-nav" id="lightbox-prev" aria-label="Previous">‹</button>
+    <div class="lightbox-card">
+      <img id="lightbox-img" src="" alt="" />
+      <div id="lightbox-caption"></div>
+    </div>
+    <button type="button" class="lightbox-nav" id="lightbox-next" aria-label="Next">›</button>
+  </div>
 
   <audio id="bg-audio" loop preload="auto" crossorigin="anonymous"></audio>
   <input type="file" id="inp-audio-file" accept="audio/*" style="display: none" />
@@ -819,6 +1170,10 @@
       const isPausedParam = params.get("paused") === "1";
       const isCleanParam = params.get("clean") === "1";
       const initialScatter = params.get("scatter") === "1";
+      const initialDemoPhotos = params.get("demoPhotos") === "1";
+      const paramPhotos = params.get("photos")
+        ? params.get("photos").split("|").map((s) => s.trim()).filter((s) => /^https?:\/\//i.test(s))
+        : [];
       if (isCleanParam) {
         document.body.classList.add("clean-mode");
       }
@@ -923,7 +1278,8 @@
         lastPointerX: 0,
         lastPointerY: 0,
         gestureActive: false,
-        gestureYawOffset: 0
+        gestureYawOffset: 0,
+        photosImmediate: initialDemoPhotos || paramPhotos.length > 0
       };
 
       function applyThemeCSS() {
@@ -1119,6 +1475,18 @@
           -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
           1
         ]);
+      }
+
+      function mat4Multiply(a, b) {
+        const out = new Float32Array(16);
+        for (let c = 0; c < 4; c++) {
+          const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+          out[c * 4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+          out[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+          out[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+          out[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+        }
+        return out;
       }
 
       function clamp(v, lo, hi) {
@@ -2059,7 +2427,7 @@
             float beat = 1.0 + 0.036 * pow(max(0.0, sin(uTime * 2.4)), 4.0);
             vec3 hCenter = vec3(0.0, 2.40, 0.0);
             vec3 localH = (aTreePos - hCenter) * (0.25 + 0.75 * bloom) * beat;
-            vec3 formedH = hCenter + rotY(localH, sin(uTime * 0.75) * 0.20 + uTreeSpin * 0.35);
+            vec3 formedH = hCenter + rotY(localH, sin(uTime * 0.85) * 0.28);
 
             vec3 gCol;
             float gSizeScale, gAlphaScale;
@@ -2491,6 +2859,11 @@
         const eye = [camDist * cp * sy, ((isPortrait ? -0.05 : -0.15) * (1.0 - state.scatterBlend)) + camDist * sp, camDist * cp * cy];
         const target = [0.0, targetY, 0.0];
         const view = mat4LookAt(eye, target, [0, 1, 0]);
+        const vp = mat4Multiply(proj, view);
+
+        if (typeof updateFloatingPhotos === "function") {
+          updateFloatingPhotos(vp, camDist, isPortrait, seqTime, realTime);
+        }
 
         const th = THEMES[state.themeKey];
 
@@ -2585,6 +2958,7 @@
 
       const btnReplay = document.getElementById("btn-replay");
       const btnAudio = document.getElementById("btn-audio");
+      const btnPhotos = document.getElementById("btn-photos");
       const btnScatter = document.getElementById("btn-scatter");
       const btnTheme = document.getElementById("btn-theme");
       const btnCustom = document.getElementById("btn-custom");
@@ -2939,6 +3313,7 @@
 
       btnAudio.addEventListener("click", (e) => {
         e.stopPropagation();
+        if (typeof photoPopover !== "undefined") photoPopover.classList.remove("open");
         const opening = !musicPopover.classList.contains("open");
         musicPopover.classList.toggle("open", opening);
         if (opening && !audioState.playing) {
@@ -3077,6 +3452,12 @@
         } else {
           url.searchParams.set("song", state.songKey);
         }
+        if (typeof getRemotePhotoUrls === "function") {
+          const remoteUrls = getRemotePhotoUrls();
+          if (remoteUrls.length) {
+            url.searchParams.set("photos", remoteUrls.join("|"));
+          }
+        }
         try {
           await navigator.clipboard.writeText(url.toString());
           copyFeedback.textContent = "Đã sao chép link cá nhân hóa vào bộ nhớ tạm!";
@@ -3084,6 +3465,361 @@
           copyFeedback.textContent = url.toString();
         }
       });
+
+      // -----------------------------------------------------------------------
+      // 11.5 Floating 3D Photos Orbit Manager + Lightbox
+      // -----------------------------------------------------------------------
+      const MAX_PHOTOS = 12;
+      const photoOrbitLayer = document.getElementById("photo-orbit-layer");
+      const photoPopover = document.getElementById("photo-popover");
+      const photoCountLabel = document.getElementById("photo-count-label");
+      const photoCloseBtn = document.getElementById("photo-close-btn");
+      const inpPhotoFiles = document.getElementById("inp-photo-files");
+      const btnUploadPhotos = document.getElementById("btn-upload-photos");
+      const inpPhotoUrl = document.getElementById("inp-photo-url");
+      const btnAddPhotoUrl = document.getElementById("btn-add-photo-url");
+      const btnDemoPhotos = document.getElementById("btn-demo-photos");
+      const btnClearPhotos = document.getElementById("btn-clear-photos");
+      const photoThumbsEl = document.getElementById("photo-thumbs");
+      const photoStatus = document.getElementById("photo-status");
+      const photoLightbox = document.getElementById("photo-lightbox");
+      const lightboxImg = document.getElementById("lightbox-img");
+      const lightboxCaption = document.getElementById("lightbox-caption");
+
+      const photos = [];
+      let lightboxIdx = -1;
+      let nextPhotoId = 1;
+
+      function getRemotePhotoUrls() {
+        return photos.filter((p) => p.isRemoteUrl).map((p) => p.src);
+      }
+
+      function renderPhotoThumbs() {
+        photoCountLabel.textContent = `(${photos.length}/${MAX_PHOTOS})`;
+        btnPhotos.classList.toggle("on", photos.length > 0);
+        photoThumbsEl.innerHTML = "";
+        photos.forEach((item, idx) => {
+          const wrap = document.createElement("div");
+          wrap.className = "photo-thumb";
+          wrap.title = item.caption;
+          const img = document.createElement("img");
+          img.src = item.src;
+          img.alt = item.caption;
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "photo-thumb-del";
+          del.textContent = "×";
+          del.title = "Gỡ ảnh";
+          del.addEventListener("click", (e) => {
+            e.stopPropagation();
+            removePhotoById(item.id);
+          });
+          wrap.addEventListener("click", () => openLightbox(idx));
+          wrap.appendChild(img);
+          wrap.appendChild(del);
+          photoThumbsEl.appendChild(wrap);
+        });
+      }
+
+      function addPhotoItem(src, caption, isObjectUrl, isRemoteUrl) {
+        if (photos.length >= MAX_PHOTOS) {
+          if (isObjectUrl) URL.revokeObjectURL(src);
+          photoStatus.textContent = `Đã đạt tối đa ${MAX_PHOTOS} ảnh lơ lửng.`;
+          return false;
+        }
+        const el = document.createElement("div");
+        el.className = "float-photo";
+        const imgEl = document.createElement("img");
+        imgEl.src = src;
+        imgEl.alt = caption;
+        const capEl = document.createElement("div");
+        capEl.className = "float-photo-cap";
+        capEl.textContent = caption;
+        el.appendChild(imgEl);
+        el.appendChild(capEl);
+
+        const id = nextPhotoId++;
+        const item = { id, src, caption, isObjectUrl, isRemoteUrl, el, imgEl };
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const curIdx = photos.findIndex((p) => p.id === id);
+          if (curIdx !== -1) openLightbox(curIdx);
+        });
+
+        photos.push(item);
+        photoOrbitLayer.appendChild(el);
+        return true;
+      }
+
+      function removePhotoById(id) {
+        const idx = photos.findIndex((p) => p.id === id);
+        if (idx === -1) return;
+        const [removed] = photos.splice(idx, 1);
+        if (removed.isObjectUrl) URL.revokeObjectURL(removed.src);
+        removed.el.remove();
+        renderPhotoThumbs();
+        if (photoLightbox.classList.contains("open")) {
+          if (!photos.length) closeLightbox();
+          else openLightbox(Math.min(idx, photos.length - 1));
+        }
+      }
+
+      function clearAllPhotos() {
+        while (photos.length) {
+          const p = photos.pop();
+          if (p.isObjectUrl) URL.revokeObjectURL(p.src);
+          p.el.remove();
+        }
+        closeLightbox();
+        renderPhotoThumbs();
+        photoStatus.textContent = "Đã xóa toàn bộ ảnh lơ lửng.";
+      }
+
+      function addPhotoFiles(fileList) {
+        state.photosImmediate = true;
+        let added = 0;
+        for (const file of fileList) {
+          if (!file.type.startsWith("image/")) continue;
+          const objUrl = URL.createObjectURL(file);
+          const cap = file.name.replace(/\.[^/.]+$/, "") || "Memory";
+          if (addPhotoItem(objUrl, cap, true, false)) added++;
+        }
+        renderPhotoThumbs();
+        photoStatus.textContent = added > 0
+          ? `Đã thả ${added} ảnh bay quanh cây thông!`
+          : `Chưa thêm được ảnh (tối đa ${MAX_PHOTOS} ảnh).`;
+      }
+
+      function addPhotoUrl(raw) {
+        const url = raw.trim();
+        if (!/^https?:\/\//i.test(url)) {
+          photoStatus.textContent = "Vui lòng nhập link ảnh bắt đầu bằng http:// hoặc https://";
+          return;
+        }
+        state.photosImmediate = true;
+        let cap = "Kỷ niệm";
+        try {
+          const u = new URL(url);
+          const seg = decodeURIComponent(u.pathname.split("/").pop() || "").replace(/\.[^/.]+$/, "");
+          if (seg) cap = seg;
+        } catch {}
+        if (addPhotoItem(url, cap, false, true)) {
+          inpPhotoUrl.value = "";
+          renderPhotoThumbs();
+          photoStatus.textContent = "Đã thêm ảnh từ liên kết!";
+        }
+      }
+
+      function makeDemoDataUrl(bg1, bg2, accent, symbol, title) {
+        const c = document.createElement("canvas");
+        c.width = 240;
+        c.height = 240;
+        const ctx = c.getContext("2d");
+        const g = ctx.createLinearGradient(0, 0, 240, 240);
+        g.addColorStop(0, bg1);
+        g.addColorStop(1, bg2);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 240, 240);
+
+        for (let i = 0; i < 34; i++) {
+          const sx = ((i * 73) % 220) + 10;
+          const sy = ((i * 137) % 190) + 10;
+          ctx.fillStyle = "rgba(255,245,252,0.55)";
+          ctx.beginPath();
+          ctx.arc(sx, sy, (i % 3) * 0.7 + 0.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const rg = ctx.createRadialGradient(120, 108, 8, 120, 108, 74);
+        rg.addColorStop(0, accent);
+        rg.addColorStop(1, "rgba(255, 148, 200, 0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(120, 108, 74, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = "62px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#fff7fb";
+        ctx.fillText(symbol, 120, 108);
+
+        ctx.font = "600 18px serif";
+        ctx.fillStyle = "rgba(255, 240, 248, 0.92)";
+        ctx.fillText(title, 120, 196);
+        return c.toDataURL("image/png");
+      }
+
+      function loadDemoPhotos() {
+        clearAllPhotos();
+        state.photosImmediate = true;
+        const demos = [
+          ["#1a0b24", "#44173c", "rgba(255,130,195,0.65)", "🎄", "Christmas Eve"],
+          ["#140d2a", "#3a1b54", "rgba(255,158,210,0.65)", "💖", "Forever Pink"],
+          ["#0f1930", "#2d1d48", "rgba(150,210,255,0.60)", "❄️", "Winter Night"],
+          ["#250d24", "#5c1a40", "rgba(255,180,215,0.65)", "🎁", "For You"],
+          ["#130c28", "#2d2864", "rgba(180,170,255,0.62)", "✨", "Starlight"],
+          ["#1c0f2e", "#4b1f4e", "rgba(255,170,220,0.65)", "🌙", "Warm Wish"]
+        ];
+        for (const [b1, b2, ac, sym, cap] of demos) {
+          addPhotoItem(makeDemoDataUrl(b1, b2, ac, sym, cap), cap, false, false);
+        }
+        renderPhotoThumbs();
+        photoStatus.textContent = "Đã thả 6 ảnh kỷ niệm mẫu bay quanh cây!";
+      }
+
+      function openLightbox(idx) {
+        if (!photos.length || idx < 0 || idx >= photos.length) return;
+        lightboxIdx = idx;
+        lightboxImg.src = photos[idx].src;
+        lightboxCaption.textContent = photos[idx].caption;
+        photoLightbox.classList.add("open");
+      }
+
+      function closeLightbox() {
+        photoLightbox.classList.remove("open");
+        lightboxIdx = -1;
+      }
+
+      function stepLightbox(dir) {
+        if (!photos.length) return;
+        openLightbox((lightboxIdx + dir + photos.length) % photos.length);
+      }
+
+      function updateFloatingPhotos(vp, camDist, isPortrait, seqTime, realTime) {
+        const n = photos.length;
+        if (!n) return;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const caX = Math.cos(0.38), saX = Math.sin(0.38);
+        const caZ = Math.cos(0.56), saZ = Math.sin(0.56);
+
+        for (let i = 0; i < n; i++) {
+          const item = photos[i];
+          const appear = state.photosImmediate
+            ? 1.0
+            : smoothstep(7.0 + i * 0.12, 8.2 + i * 0.12, seqTime);
+          if (appear <= 0.01) {
+            item.el.style.opacity = "0";
+            item.el.style.pointerEvents = "none";
+            continue;
+          }
+
+          const slot = ((i * 5) % n + 0.5) / n;
+          const orbitAng = (i / n) * Math.PI * 2 + realTime * 0.24;
+          const rTree = 1.62 + (1.0 - slot) * 0.92 + 0.28;
+          const yTree = -1.25 + slot * 2.60 + Math.sin(realTime * 1.3 + i * 1.9) * 0.14;
+          const tx = rTree * Math.cos(orbitAng);
+          const ty = yTree;
+          const tz = rTree * Math.sin(orbitAng);
+
+          // Andromeda tilted elliptical orbit coordinates
+          const rGal = 2.45 + (i % 3) * 0.85;
+          const gAng = (i / n) * Math.PI * 2 + realTime * 0.16;
+          const gx0 = rGal * Math.cos(gAng);
+          const gy0 = Math.sin(realTime + i) * 0.22;
+          const gz0 = rGal * Math.sin(gAng);
+          const gy1 = gy0 * caX - gz0 * saX;
+          const gz1 = gy0 * saX + gz0 * caX;
+          const gx2 = gx0 * caZ - gy1 * saZ;
+          const gy2 = gx0 * saZ + gy1 * caZ;
+
+          const sb = state.scatterBlend;
+          const wx = tx + (gx2 - tx) * sb;
+          const wy = ty + (gy2 - ty) * sb;
+          const wz = tz + (gz1 - tz) * sb;
+
+          const cx = vp[0] * wx + vp[4] * wy + vp[8] * wz + vp[12];
+          const cy = vp[1] * wx + vp[5] * wy + vp[9] * wz + vp[13];
+          const cw = vp[3] * wx + vp[7] * wy + vp[11] * wz + vp[15];
+
+          if (cw <= 0.2) {
+            item.el.style.opacity = "0";
+            item.el.style.pointerEvents = "none";
+            continue;
+          }
+
+          const sx = (cx / cw * 0.5 + 0.5) * w;
+          const sy = (0.5 - cy / cw * 0.5) * h;
+          const sc = clamp(5.8 / cw, 0.44, 1.32) * (isPortrait ? 0.68 : 1.0) * (0.65 + 0.35 * appear);
+
+          const behindDim = smoothstep(camDist + 1.9, camDist - 0.8, cw);
+          const depthAlpha = sb > 0.5 ? (0.72 + 0.28 * behindDim) : (0.46 + 0.52 * behindDim);
+          const bright = sb > 0.5 ? 1.0 : (0.72 + 0.30 * behindDim);
+          const sway = Math.sin(realTime * 1.15 + i * 2.1) * 5.0;
+          const yaw = Math.sin(orbitAng + realTime * 0.3) * 14.0;
+
+          item.el.style.zIndex = String(Math.round(500 - cw * 30));
+          item.el.style.opacity = (appear * depthAlpha).toFixed(3);
+          item.el.style.pointerEvents = appear > 0.35 ? "auto" : "none";
+          item.el.style.filter = `brightness(${bright.toFixed(2)})`;
+          item.el.style.transform =
+            `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) ` +
+            `scale(${sc.toFixed(3)}) rotateZ(${sway.toFixed(1)}deg) rotateY(${yaw.toFixed(1)}deg)`;
+        }
+      }
+
+      btnPhotos.addEventListener("click", (e) => {
+        e.stopPropagation();
+        musicPopover.classList.remove("open");
+        photoPopover.classList.toggle("open");
+      });
+      photoCloseBtn.addEventListener("click", () => photoPopover.classList.remove("open"));
+      btnUploadPhotos.addEventListener("click", () => inpPhotoFiles.click());
+      inpPhotoFiles.addEventListener("change", () => {
+        if (inpPhotoFiles.files && inpPhotoFiles.files.length) {
+          addPhotoFiles(inpPhotoFiles.files);
+          inpPhotoFiles.value = "";
+        }
+      });
+      btnAddPhotoUrl.addEventListener("click", () => addPhotoUrl(inpPhotoUrl.value));
+      inpPhotoUrl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          addPhotoUrl(inpPhotoUrl.value);
+        }
+      });
+      btnDemoPhotos.addEventListener("click", loadDemoPhotos);
+      btnClearPhotos.addEventListener("click", clearAllPhotos);
+
+      document.getElementById("lightbox-close").addEventListener("click", closeLightbox);
+      document.getElementById("lightbox-prev").addEventListener("click", (e) => {
+        e.stopPropagation();
+        stepLightbox(-1);
+      });
+      document.getElementById("lightbox-next").addEventListener("click", (e) => {
+        e.stopPropagation();
+        stepLightbox(1);
+      });
+      photoLightbox.addEventListener("click", (e) => {
+        if (e.target === photoLightbox) closeLightbox();
+      });
+
+      document.addEventListener("click", (e) => {
+        if (
+          photoPopover.classList.contains("open") &&
+          !photoPopover.contains(e.target) &&
+          !btnPhotos.contains(e.target)
+        ) {
+          photoPopover.classList.remove("open");
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (!photoLightbox.classList.contains("open")) return;
+        if (e.key === "Escape") closeLightbox();
+        else if (e.key === "ArrowLeft") stepLightbox(-1);
+        else if (e.key === "ArrowRight") stepLightbox(1);
+      });
+
+      if (initialDemoPhotos) {
+        loadDemoPhotos();
+      } else if (paramPhotos.length) {
+        paramPhotos.slice(0, MAX_PHOTOS).forEach((u, idx) => addPhotoItem(u, `Ảnh ${idx + 1}`, false, true));
+        renderPhotoThumbs();
+      } else {
+        renderPhotoThumbs();
+      }
 
       // -----------------------------------------------------------------------
       // 12. Optional Webcam Hand Gesture Control (Lazy CDN Load on Demand)
