@@ -1737,15 +1737,6 @@
   </div>
   <video id="gesture-video" playsinline></video>
 
-  <nav id="controls-dock" aria-label="Controls">
-    <button id="btn-replay" class="dock-btn" title="Phát lại (Replay)" aria-label="Replay">↻</button>
-    <button id="btn-audio" class="dock-btn" title="Chọn nhạc nền (Music)" aria-label="Toggle Music">♪</button>
-    <button id="btn-photos" class="dock-btn" title="Thêm ảnh lơ lửng quanh cây (Photos)" aria-label="Floating Photos">🖼</button>
-    <button id="btn-scatter" class="dock-btn" title="Bung hạt sao / Tụ thành cây (Space)" aria-label="Scatter / Gather">✦</button>
-    <button id="btn-theme" class="dock-btn" title="Đổi bảng màu (Palette)" aria-label="Cycle Palette">◈</button>
-    <button id="btn-custom" class="dock-btn" title="Tùy chỉnh lời chúc & Link gửi tặng" aria-label="Customize">✎</button>
-  </nav>
-
   <input type="file" id="inp-photo-files" accept="image/*" multiple style="display: none" />
 
   <section id="photo-popover" aria-label="Ảnh kỷ niệm lơ lửng">
@@ -1900,9 +1891,70 @@
         return JSON.parse(json);
       }
 
+      async function readIndexedPreview() {
+        return new Promise((resolve) => {
+          try {
+            const req = indexedDB.open("noel_preview_db", 1);
+            req.onupgradeneeded = () => {
+              if (!req.result.objectStoreNames.contains("cards")) {
+                req.result.createObjectStore("cards");
+              }
+            };
+            req.onsuccess = () => {
+              try {
+                const db = req.result;
+                if (!db.objectStoreNames.contains("cards")) return resolve(null);
+                const tx = db.transaction("cards", "readonly");
+                const g = tx.objectStore("cards").get("latest");
+                g.onsuccess = () => resolve(g.result || null);
+                g.onerror = () => resolve(null);
+              } catch { resolve(null); }
+            };
+            req.onerror = () => resolve(null);
+          } catch { resolve(null); }
+        });
+      }
+
+      async function fetchPastefyContent(id) {
+        const res = await fetch(`https://pastefy.app/api/v2/paste/${id}`);
+        if (!res.ok) throw new Error("pastefy " + res.status);
+        const j = await res.json();
+        return j && typeof j.content === "string" ? j.content : "";
+      }
+
       async function resolvePayload() {
         try {
           const h = window.location.hash || "";
+
+          if (params.get("preview") === "1") {
+            const localCard = await readIndexedPreview();
+            if (localCard && typeof localCard === "object") return localCard;
+          }
+
+          const pParam = params.get("p");
+          if (pParam && /^[A-Za-z0-9_-]{4,24}$/.test(pParam)) {
+            showLoadingBanner("Đang mở thiệp Noel...");
+            try {
+              const firstTxt = await fetchPastefyContent(pParam);
+              if (firstTxt) {
+                const parsed = JSON.parse(firstTxt);
+                if (parsed && Array.isArray(parsed._pfChunks) && parsed._pfChunks.length) {
+                  const chunkIds = parsed._pfChunks;
+                  const pieces = new Array(chunkIds.length);
+                  for (let i = 0; i < chunkIds.length; i += 4) {
+                    const batch = chunkIds.slice(i, i + 4);
+                    const texts = await Promise.all(batch.map((cid) => fetchPastefyContent(cid)));
+                    for (let j = 0; j < texts.length; j++) pieces[i + j] = texts[j];
+                  }
+                  return JSON.parse(pieces.join(""));
+                }
+                return parsed;
+              }
+            } finally {
+              removeLoadingBanner();
+            }
+          }
+
           const cParam = params.get("c");
           if (cParam) {
             const ids = cParam.split(".").filter((s) => /^[A-Za-z0-9_-]{3,32}$/.test(s));
@@ -2253,19 +2305,18 @@
         return p;
       }
 
-      // Math helpers (column-major mat4)
-      function mat4Perspective(fovRad, aspect, near, far) {
+      // Math helpers (zero-allocation column-major mat4 into pre-allocated out)
+      function mat4Perspective(out, fovRad, aspect, near, far) {
         const f = 1.0 / Math.tan(fovRad * 0.5);
         const nf = 1 / (near - far);
-        return new Float32Array([
-          f / aspect, 0, 0, 0,
-          0, f, 0, 0,
-          0, 0, (far + near) * nf, -1,
-          0, 0, 2 * far * near * nf, 0
-        ]);
+        out[0] = f / aspect; out[1] = 0; out[2] = 0; out[3] = 0;
+        out[4] = 0; out[5] = f; out[6] = 0; out[7] = 0;
+        out[8] = 0; out[9] = 0; out[10] = (far + near) * nf; out[11] = -1;
+        out[12] = 0; out[13] = 0; out[14] = 2 * far * near * nf; out[15] = 0;
+        return out;
       }
 
-      function mat4LookAt(eye, target, up) {
+      function mat4LookAt(out, eye, target, up) {
         let zx = eye[0] - target[0],
           zy = eye[1] - target[1],
           zz = eye[2] - target[2];
@@ -2282,19 +2333,17 @@
         const yy = zz * xx - zx * xz;
         const yz = zx * xy - zy * xx;
 
-        return new Float32Array([
-          xx, yx, zx, 0,
-          xy, yy, zy, 0,
-          xz, yz, zz, 0,
-          -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
-          -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
-          -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
-          1
-        ]);
+        out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+        out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+        out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+        out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+        out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+        out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+        out[15] = 1;
+        return out;
       }
 
-      function mat4Multiply(a, b) {
-        const out = new Float32Array(16);
+      function mat4Multiply(out, a, b) {
         for (let c = 0; c < 4; c++) {
           const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
           out[c * 4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
@@ -2369,11 +2418,13 @@
         if (t.depthRb) gl.deleteRenderbuffer(t.depthRb);
       }
 
-      let viewW = 1, viewH = 1, dpr = 1;
+      let viewW = 1, viewH = 1, cssW = 1, cssH = 1, dpr = 1;
       function resizeTargets() {
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const cw = Math.max(2, Math.floor(window.innerWidth * dpr));
-        const ch = Math.max(2, Math.floor(window.innerHeight * dpr));
+        cssW = window.innerWidth || 1;
+        cssH = window.innerHeight || 1;
+        dpr = Math.min(window.devicePixelRatio || 1, 1.65);
+        const cw = Math.max(2, Math.floor(cssW * dpr));
+        const ch = Math.max(2, Math.floor(cssH * dpr));
         if (canvas.width === cw && canvas.height === ch && sceneFBO) return;
         canvas.width = cw;
         canvas.height = ch;
@@ -3536,6 +3587,26 @@
       const compProg = createProgram(quadVS, compositeFS);
       const haloProg = createProgram(haloVS, haloFS);
 
+      function cacheUniforms(prog, names) {
+        const out = {};
+        for (const n of names) out[n] = gl.getUniformLocation(prog, n);
+        return out;
+      }
+      const giftU = cacheUniforms(giftProg, [
+        "uProj", "uView", "uOffset", "uYaw", "uPitch", "uRoll",
+        "uLidLift", "uLidTilt", "uScale", "uTremble", "uEye",
+        "uPrimary", "uSecondary", "uCoreColor", "uAlpha", "uCoreGlow"
+      ]);
+      const partU = cacheUniforms(partProg, [
+        "uProj", "uView", "uTime", "uSeqTime", "uDpr", "uScatterBlend",
+        "uTreeSpin", "uFinaleTime", "uPrimary", "uSecondary", "uCoreColor",
+        "uRibbonColor", "uHeartColor"
+      ]);
+      const haloU = cacheUniforms(haloProg, ["uProj", "uView", "uCenter", "uSize", "uColor", "uAlpha"]);
+      const brightU = cacheUniforms(brightProg, ["uTex"]);
+      const blurU = cacheUniforms(blurProg, ["uTex", "uDir"]);
+      const compU = cacheUniforms(compProg, ["uScene", "uBloomTight", "uBloomWide", "uBgTint"]);
+
       // Gift VAO
       const giftData = buildGiftMesh();
       const giftVertCount = giftData.length / 8;
@@ -3640,22 +3711,22 @@
           const scale = (1.0 + openP * 0.08) * (1.0 - smoothstep(2.75, 3.20, seqTime) * 0.35);
 
           gl.useProgram(giftProg);
-          gl.uniformMatrix4fv(gl.getUniformLocation(giftProg, "uProj"), false, proj);
-          gl.uniformMatrix4fv(gl.getUniformLocation(giftProg, "uView"), false, view);
-          gl.uniform3f(gl.getUniformLocation(giftProg, "uOffset"), 0.0, hoverY, 0.0);
-          gl.uniform1f(gl.getUniformLocation(giftProg, "uYaw"), 0.48 + Math.sin(realTime * 0.5) * 0.06);
-          gl.uniform1f(gl.getUniformLocation(giftProg, "uPitch"), 0.14);
-          gl.uniform1f(gl.getUniformLocation(giftProg, "uRoll"), roll);
-          gl.uniform1f(gl.getUniformLocation(giftProg, "uLidLift"), lidLift);
-          gl.uniform1f(gl.getUniformLocation(giftProg, "uLidTilt"), lidTilt);
-          gl.uniform1f(gl.getUniformLocation(giftProg, "uScale"), scale);
-          gl.uniform1f(gl.getUniformLocation(giftProg, "uTremble"), tremble);
-          gl.uniform3f(gl.getUniformLocation(giftProg, "uEye"), eye[0], eye[1], eye[2]);
-          gl.uniform3fv(gl.getUniformLocation(giftProg, "uPrimary"), th.primary);
-          gl.uniform3fv(gl.getUniformLocation(giftProg, "uSecondary"), th.secondary);
-          gl.uniform3fv(gl.getUniformLocation(giftProg, "uCoreColor"), th.core);
-          gl.uniform1f(gl.getUniformLocation(giftProg, "uAlpha"), boxAlpha);
-          gl.uniform1f(gl.getUniformLocation(giftProg, "uCoreGlow"), openP);
+          gl.uniformMatrix4fv(giftU.uProj, false, proj);
+          gl.uniformMatrix4fv(giftU.uView, false, view);
+          gl.uniform3f(giftU.uOffset, 0.0, hoverY, 0.0);
+          gl.uniform1f(giftU.uYaw, 0.48 + Math.sin(realTime * 0.5) * 0.06);
+          gl.uniform1f(giftU.uPitch, 0.14);
+          gl.uniform1f(giftU.uRoll, roll);
+          gl.uniform1f(giftU.uLidLift, lidLift);
+          gl.uniform1f(giftU.uLidTilt, lidTilt);
+          gl.uniform1f(giftU.uScale, scale);
+          gl.uniform1f(giftU.uTremble, tremble);
+          gl.uniform3f(giftU.uEye, eye[0], eye[1], eye[2]);
+          gl.uniform3fv(giftU.uPrimary, th.primary);
+          gl.uniform3fv(giftU.uSecondary, th.secondary);
+          gl.uniform3fv(giftU.uCoreColor, th.core);
+          gl.uniform1f(giftU.uAlpha, boxAlpha);
+          gl.uniform1f(giftU.uCoreGlow, openP);
 
           gl.bindVertexArray(giftVAO);
           gl.drawArrays(gl.TRIANGLES, 0, giftVertCount);
@@ -3669,12 +3740,12 @@
         // Soft pink floor halo behind gift box
         if (boxAlpha > 0.01) {
           gl.useProgram(haloProg);
-          gl.uniformMatrix4fv(gl.getUniformLocation(haloProg, "uProj"), false, proj);
-          gl.uniformMatrix4fv(gl.getUniformLocation(haloProg, "uView"), false, view);
-          gl.uniform3f(gl.getUniformLocation(haloProg, "uCenter"), 0.0, -1.48, -0.15);
-          gl.uniform1f(gl.getUniformLocation(haloProg, "uSize"), 1.65);
-          gl.uniform3fv(gl.getUniformLocation(haloProg, "uColor"), th.primary);
-          gl.uniform1f(gl.getUniformLocation(haloProg, "uAlpha"), boxAlpha * 0.52);
+          gl.uniformMatrix4fv(haloU.uProj, false, proj);
+          gl.uniformMatrix4fv(haloU.uView, false, view);
+          gl.uniform3f(haloU.uCenter, 0.0, -1.48, -0.15);
+          gl.uniform1f(haloU.uSize, 1.65);
+          gl.uniform3fv(haloU.uColor, th.primary);
+          gl.uniform1f(haloU.uAlpha, boxAlpha * 0.52);
           drawQuad();
         }
 
@@ -3683,12 +3754,12 @@
         const treeHalo = smoothstep(5.4, 8.2, seqTime) * (1.0 - state.scatterBlend) * finaleTreeFade;
         if (treeHalo > 0.01) {
           gl.useProgram(haloProg);
-          gl.uniformMatrix4fv(gl.getUniformLocation(haloProg, "uProj"), false, proj);
-          gl.uniformMatrix4fv(gl.getUniformLocation(haloProg, "uView"), false, view);
-          gl.uniform3f(gl.getUniformLocation(haloProg, "uCenter"), 0.0, -0.55, -0.2);
-          gl.uniform1f(gl.getUniformLocation(haloProg, "uSize"), 2.9);
-          gl.uniform3fv(gl.getUniformLocation(haloProg, "uColor"), th.core);
-          gl.uniform1f(gl.getUniformLocation(haloProg, "uAlpha"), treeHalo * 0.24);
+          gl.uniformMatrix4fv(haloU.uProj, false, proj);
+          gl.uniformMatrix4fv(haloU.uView, false, view);
+          gl.uniform3f(haloU.uCenter, 0.0, -0.55, -0.2);
+          gl.uniform1f(haloU.uSize, 2.9);
+          gl.uniform3fv(haloU.uColor, th.core);
+          gl.uniform1f(haloU.uAlpha, treeHalo * 0.24);
           drawQuad();
         }
 
@@ -3703,44 +3774,44 @@
             const hz = -1.0 * (1 - arcP);
             const hAlpha = smoothstep(3.75, 4.15, ft) * (1 - smoothstep(7.0, 7.6, ft));
             gl.useProgram(haloProg);
-            gl.uniformMatrix4fv(gl.getUniformLocation(haloProg, "uProj"), false, proj);
-            gl.uniformMatrix4fv(gl.getUniformLocation(haloProg, "uView"), false, view);
-            gl.uniform3f(gl.getUniformLocation(haloProg, "uCenter"), hx, hy, hz);
-            gl.uniform1f(gl.getUniformLocation(haloProg, "uSize"), 1.35);
-            gl.uniform3f(gl.getUniformLocation(haloProg, "uColor"), 1.0, 0.86, 0.64);
-            gl.uniform1f(gl.getUniformLocation(haloProg, "uAlpha"), hAlpha * 0.55);
+            gl.uniformMatrix4fv(haloU.uProj, false, proj);
+            gl.uniformMatrix4fv(haloU.uView, false, view);
+            gl.uniform3f(haloU.uCenter, hx, hy, hz);
+            gl.uniform1f(haloU.uSize, 1.35);
+            gl.uniform3f(haloU.uColor, 1.0, 0.86, 0.64);
+            gl.uniform1f(haloU.uAlpha, hAlpha * 0.55);
             drawQuad();
           }
           if (ft >= 6.9 && ft <= 9.2) {
             const burstIn = smoothstep(6.9, 7.25, ft);
             const burstOut = 1.0 - smoothstep(7.35, 9.1, ft);
             gl.useProgram(haloProg);
-            gl.uniformMatrix4fv(gl.getUniformLocation(haloProg, "uProj"), false, proj);
-            gl.uniformMatrix4fv(gl.getUniformLocation(haloProg, "uView"), false, view);
-            gl.uniform3f(gl.getUniformLocation(haloProg, "uCenter"), 0.0, 0.0, 0.0);
-            gl.uniform1f(gl.getUniformLocation(haloProg, "uSize"), 1.4 + burstIn * 2.4);
-            gl.uniform3f(gl.getUniformLocation(haloProg, "uColor"), 1.0, 0.88, 0.72);
-            gl.uniform1f(gl.getUniformLocation(haloProg, "uAlpha"), burstIn * burstOut * 0.68);
+            gl.uniformMatrix4fv(haloU.uProj, false, proj);
+            gl.uniformMatrix4fv(haloU.uView, false, view);
+            gl.uniform3f(haloU.uCenter, 0.0, 0.0, 0.0);
+            gl.uniform1f(haloU.uSize, 1.4 + burstIn * 2.4);
+            gl.uniform3f(haloU.uColor, 1.0, 0.88, 0.72);
+            gl.uniform1f(haloU.uAlpha, burstIn * burstOut * 0.68);
             drawQuad();
           }
         }
 
         // 2. All 5 Particle Subsystems
         gl.useProgram(partProg);
-        gl.uniformMatrix4fv(gl.getUniformLocation(partProg, "uProj"), false, proj);
-        gl.uniformMatrix4fv(gl.getUniformLocation(partProg, "uView"), false, view);
-        gl.uniform1f(gl.getUniformLocation(partProg, "uTime"), realTime);
-        gl.uniform1f(gl.getUniformLocation(partProg, "uSeqTime"), seqTime);
-        gl.uniform1f(gl.getUniformLocation(partProg, "uDpr"), dpr);
-        gl.uniform1f(gl.getUniformLocation(partProg, "uScatterBlend"), state.scatterBlend);
+        gl.uniformMatrix4fv(partU.uProj, false, proj);
+        gl.uniformMatrix4fv(partU.uView, false, view);
+        gl.uniform1f(partU.uTime, realTime);
+        gl.uniform1f(partU.uSeqTime, seqTime);
+        gl.uniform1f(partU.uDpr, dpr);
+        gl.uniform1f(partU.uScatterBlend, state.scatterBlend);
         const treeSpin = seqTime > 7.0 ? (seqTime - 7.0) * 0.14 : 0.0;
-        gl.uniform1f(gl.getUniformLocation(partProg, "uTreeSpin"), treeSpin);
-        gl.uniform1f(gl.getUniformLocation(partProg, "uFinaleTime"), state.finaleActive ? state.finaleTime : -1.0);
-        gl.uniform3fv(gl.getUniformLocation(partProg, "uPrimary"), th.primary);
-        gl.uniform3fv(gl.getUniformLocation(partProg, "uSecondary"), th.secondary);
-        gl.uniform3fv(gl.getUniformLocation(partProg, "uCoreColor"), th.core);
-        gl.uniform3fv(gl.getUniformLocation(partProg, "uRibbonColor"), th.ribbon);
-        gl.uniform3fv(gl.getUniformLocation(partProg, "uHeartColor"), th.heart);
+        gl.uniform1f(partU.uTreeSpin, treeSpin);
+        gl.uniform1f(partU.uFinaleTime, state.finaleActive ? state.finaleTime : -1.0);
+        gl.uniform3fv(partU.uPrimary, th.primary);
+        gl.uniform3fv(partU.uSecondary, th.secondary);
+        gl.uniform3fv(partU.uCoreColor, th.core);
+        gl.uniform3fv(partU.uRibbonColor, th.ribbon);
+        gl.uniform3fv(partU.uHeartColor, th.heart);
 
         gl.bindVertexArray(partVAO);
         gl.drawArrays(gl.POINTS, 0, partCount);
@@ -3752,22 +3823,31 @@
       function runBlur(srcTarget, dstH, dstV, spread) {
         gl.useProgram(blurProg);
         gl.activeTexture(gl.TEXTURE0);
-        gl.uniform1i(gl.getUniformLocation(blurProg, "uTex"), 0);
+        gl.uniform1i(blurU.uTex, 0);
 
         // Horizontal pass
         gl.bindFramebuffer(gl.FRAMEBUFFER, dstH.fbo);
         gl.viewport(0, 0, dstH.w, dstH.h);
         gl.bindTexture(gl.TEXTURE_2D, srcTarget.tex);
-        gl.uniform2f(gl.getUniformLocation(blurProg, "uDir"), spread / dstH.w, 0.0);
+        gl.uniform2f(blurU.uDir, spread / dstH.w, 0.0);
         drawQuad();
 
         // Vertical pass
         gl.bindFramebuffer(gl.FRAMEBUFFER, dstV.fbo);
         gl.viewport(0, 0, dstV.w, dstV.h);
         gl.bindTexture(gl.TEXTURE_2D, dstH.tex);
-        gl.uniform2f(gl.getUniformLocation(blurProg, "uDir"), 0.0, spread / dstV.h);
+        gl.uniform2f(blurU.uDir, 0.0, spread / dstV.h);
         drawQuad();
       }
+
+      const projMat = new Float32Array(16);
+      const viewMat = new Float32Array(16);
+      const vpMat = new Float32Array(16);
+      const eyeVec = [0, 0, 0];
+      const targetVec = [0, 0, 0];
+      const upVec = [0, 1, 0];
+      const openHintEl = document.getElementById("open-hint");
+      const finalEnvBtnEl = document.getElementById("final-env-btn");
 
       function tick(now) {
         const dt = Math.min(0.05, (now - lastPerf) * 0.001);
@@ -3785,15 +3865,17 @@
           }
         }
 
-        // Smooth camera & scatter transitions
+        // Smooth frame-rate-independent exponential damping
         state.targetScatterBlend = state.manualScatter ? 1.0 : 0.0;
-        state.scatterBlend += (state.targetScatterBlend - state.scatterBlend) * Math.min(1, dt * 4.5);
+        const scatterK = 1.0 - Math.exp(-5.0 * dt);
+        const camK = 1.0 - Math.exp(-9.0 * dt);
+        state.scatterBlend += (state.targetScatterBlend - state.scatterBlend) * scatterK;
         const finaleCam = state.finaleActive ? smoothstep(6.8, 14.5, state.finaleTime) : 0.0;
         const camScatter = Math.max(state.scatterBlend, finaleCam);
         const totalYaw = state.targetYaw + state.gestureYawOffset;
-        state.orbitYaw += (totalYaw - state.orbitYaw) * Math.min(1, dt * 8.0);
-        state.orbitPitch += (state.targetPitch - state.orbitPitch) * Math.min(1, dt * 8.0);
-        state.zoom += (state.targetZoom - state.zoom) * Math.min(1, dt * 8.0);
+        state.orbitYaw += (totalYaw - state.orbitYaw) * camK;
+        state.orbitPitch += (state.targetPitch - state.orbitPitch) * camK;
+        state.zoom += (state.targetZoom - state.zoom) * camK;
 
         const seqTime = state.t;
         const realTime = state.paused ? state.t : now * 0.001;
@@ -3803,39 +3885,42 @@
         const aspect = viewW / viewH;
         const isPortrait = aspect < 0.82;
         const fov = (isPortrait ? 52 : 40) * (Math.PI / 180);
-        const proj = mat4Perspective(fov, aspect, 0.1, 40.0);
+        mat4Perspective(projMat, fov, aspect, 0.1, 40.0);
 
         const camDist = (isPortrait ? 11.9 : 9.35) * (1.0 + camScatter * 0.18) * state.zoom;
         const cp = Math.cos(state.orbitPitch), sp = Math.sin(state.orbitPitch);
         const cy = Math.cos(state.orbitYaw), sy = Math.sin(state.orbitYaw);
         const baseTargetY = isPortrait ? -0.22 : -0.32;
-        const targetY = baseTargetY * (1.0 - camScatter);
-        const eye = [camDist * cp * sy, ((isPortrait ? -0.05 : -0.15) * (1.0 - camScatter)) + camDist * sp, camDist * cp * cy];
-        const target = [0.0, targetY, 0.0];
-        const view = mat4LookAt(eye, target, [0, 1, 0]);
-        const vp = mat4Multiply(proj, view);
+        targetVec[0] = 0.0;
+        targetVec[1] = baseTargetY * (1.0 - camScatter);
+        targetVec[2] = 0.0;
+        eyeVec[0] = camDist * cp * sy;
+        eyeVec[1] = ((isPortrait ? -0.05 : -0.15) * (1.0 - camScatter)) + camDist * sp;
+        eyeVec[2] = camDist * cp * cy;
+        mat4LookAt(viewMat, eyeVec, targetVec, upVec);
+        mat4Multiply(vpMat, projMat, viewMat);
 
-        if (typeof updateFloatingPhotos === "function") {
-          updateFloatingPhotos(vp, camDist, isPortrait, seqTime, realTime);
+        if (typeof updateFloatingPhotos === "function" && (seqTime >= 1.98 || state.scatterBlend > 0.01)) {
+          updateFloatingPhotos(vpMat, camDist, isPortrait, seqTime, realTime);
         }
-        if (typeof updateFloatingLetters === "function") {
-          updateFloatingLetters(vp, camDist, isPortrait, seqTime, realTime);
+        if (typeof updateFloatingLetters === "function" && (seqTime >= 2.24 || state.scatterBlend > 0.01)) {
+          updateFloatingLetters(vpMat, camDist, isPortrait, seqTime, realTime);
         }
 
         // Update screen-space hit target for the waiting gift box
-        const bcx = vp[4] * -1.42 + vp[12];
-        const bcy = vp[5] * -1.42 + vp[13];
-        const bcw = vp[7] * -1.42 + vp[15];
-        if (bcw > 0.2) {
-          state.boxScreenX = (bcx / bcw * 0.5 + 0.5) * window.innerWidth;
-          state.boxScreenY = (0.5 - bcy / bcw * 0.5) * window.innerHeight;
-          state.boxHitRadius = clamp(1050 / bcw, 72, 165);
+        if (state.waitingForOpen) {
+          const bcx = vpMat[4] * -1.42 + vpMat[12];
+          const bcy = vpMat[5] * -1.42 + vpMat[13];
+          const bcw = vpMat[7] * -1.42 + vpMat[15];
+          if (bcw > 0.2) {
+            state.boxScreenX = (bcx / bcw * 0.5 + 0.5) * cssW;
+            state.boxScreenY = (0.5 - bcy / bcw * 0.5) * cssH;
+            state.boxHitRadius = clamp(1050 / bcw, 72, 165);
+          }
         }
-        const openHintEl = document.getElementById("open-hint");
         if (openHintEl) {
           openHintEl.classList.toggle("visible", state.waitingForOpen && state.scatterBlend < 0.35);
         }
-        const finalEnvBtnEl = document.getElementById("final-env-btn");
         if (finalEnvBtnEl) {
           finalEnvBtnEl.classList.toggle(
             "visible",
@@ -3851,7 +3936,7 @@
           gl.viewport(0, 0, sceneFBO.w, sceneFBO.h);
           gl.clearColor(th.bgTint[0], th.bgTint[1], th.bgTint[2], 1.0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-          renderScenePass(proj, view, eye, th, seqTime, realTime);
+          renderScenePass(projMat, viewMat, eyeVec, th, seqTime, realTime);
 
           // Pass 2: Bright Extract (half-res)
           gl.disable(gl.DEPTH_TEST);
@@ -3861,7 +3946,7 @@
           gl.useProgram(brightProg);
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, sceneFBO.tex);
-          gl.uniform1i(gl.getUniformLocation(brightProg, "uTex"), 0);
+          gl.uniform1i(brightU.uTex, 0);
           drawQuad();
 
           // Pass 3: Dual-scale Separable Gaussian Blur
@@ -3874,21 +3959,21 @@
           gl.useProgram(compProg);
           gl.activeTexture(gl.TEXTURE0);
           gl.bindTexture(gl.TEXTURE_2D, sceneFBO.tex);
-          gl.uniform1i(gl.getUniformLocation(compProg, "uScene"), 0);
+          gl.uniform1i(compU.uScene, 0);
           gl.activeTexture(gl.TEXTURE1);
           gl.bindTexture(gl.TEXTURE_2D, blurV1.tex);
-          gl.uniform1i(gl.getUniformLocation(compProg, "uBloomTight"), 1);
+          gl.uniform1i(compU.uBloomTight, 1);
           gl.activeTexture(gl.TEXTURE2);
           gl.bindTexture(gl.TEXTURE_2D, blurV2.tex);
-          gl.uniform1i(gl.getUniformLocation(compProg, "uBloomWide"), 2);
-          gl.uniform3fv(gl.getUniformLocation(compProg, "uBgTint"), th.bgTint);
+          gl.uniform1i(compU.uBloomWide, 2);
+          gl.uniform3fv(compU.uBgTint, th.bgTint);
           drawQuad();
         } else {
           gl.bindFramebuffer(gl.FRAMEBUFFER, null);
           gl.viewport(0, 0, viewW, viewH);
           gl.clearColor(th.bgTint[0], th.bgTint[1], th.bgTint[2], 1.0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-          renderScenePass(proj, view, eye, th, seqTime, realTime);
+          renderScenePass(projMat, viewMat, eyeVec, th, seqTime, realTime);
         }
 
         if (!state.paused) {
@@ -3973,7 +4058,7 @@
       const btnScatter = document.getElementById("btn-scatter");
       const btnTheme = document.getElementById("btn-theme");
       const btnCustom = document.getElementById("btn-custom");
-      if (state.manualScatter) btnScatter.classList.add("on");
+      if (btnScatter && state.manualScatter) btnScatter.classList.add("on");
 
       function replaySequence() {
         state.t = 0;
@@ -3983,7 +4068,7 @@
         state.finaleTime = 0;
         state.finalLetterOpened = false;
         state.manualScatter = false;
-        btnScatter.classList.remove("on");
+        if (btnScatter) btnScatter.classList.remove("on");
         for (let i = 0; i < photos.length; i++) {
           photos[i].spawnSeqTime = null;
           photos[i].dismissed = false;
@@ -4003,21 +4088,23 @@
         requestAnimationFrame(tick);
       }
 
-      btnReplay.addEventListener("click", replaySequence);
+      if (btnReplay) btnReplay.addEventListener("click", replaySequence);
 
       function toggleScatter() {
         state.manualScatter = !state.manualScatter;
-        btnScatter.classList.toggle("on", state.manualScatter);
+        if (btnScatter) btnScatter.classList.toggle("on", state.manualScatter);
       }
 
-      btnScatter.addEventListener("click", toggleScatter);
+      if (btnScatter) btnScatter.addEventListener("click", toggleScatter);
 
-      btnTheme.addEventListener("click", () => {
-        const idx = (themeKeys.indexOf(state.themeKey) + 1) % themeKeys.length;
-        state.themeKey = themeKeys[idx];
-        document.getElementById("inp-theme").value = state.themeKey;
-        applyThemeCSS();
-      });
+      if (btnTheme) {
+        btnTheme.addEventListener("click", () => {
+          const idx = (themeKeys.indexOf(state.themeKey) + 1) % themeKeys.length;
+          state.themeKey = themeKeys[idx];
+          document.getElementById("inp-theme").value = state.themeKey;
+          applyThemeCSS();
+        });
+      }
 
       window.addEventListener("keydown", (e) => {
         if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
@@ -4025,7 +4112,7 @@
           e.preventDefault();
           if (!state.manualScatter) {
             state.manualScatter = true;
-            btnScatter.classList.add("on");
+            if (btnScatter) btnScatter.classList.add("on");
           }
         } else if (e.key === "h" || e.key === "H") {
           document.body.classList.toggle("clean-mode");
@@ -4038,7 +4125,7 @@
         if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
         if (e.code === "Space" && state.manualScatter) {
           state.manualScatter = false;
-          btnScatter.classList.remove("on");
+          if (btnScatter) btnScatter.classList.remove("on");
         }
       });
 
@@ -4175,7 +4262,7 @@
       });
 
       function updateMusicUI() {
-        btnAudio.classList.toggle("on", audioState.playing);
+        if (btnAudio) btnAudio.classList.toggle("on", audioState.playing);
         musicPlayBtn.textContent = audioState.playing ? "❚❚" : "▶";
         musicNowName.textContent =
           audioState.mode === "synth"
@@ -4344,15 +4431,17 @@
         startCurrentAudio();
       }
 
-      btnAudio.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (typeof photoPopover !== "undefined") photoPopover.classList.remove("open");
-        const opening = !musicPopover.classList.contains("open");
-        musicPopover.classList.toggle("open", opening);
-        if (opening && !audioState.playing) {
-          startCurrentAudio();
-        }
-      });
+      if (btnAudio) {
+        btnAudio.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (typeof photoPopover !== "undefined") photoPopover.classList.remove("open");
+          const opening = !musicPopover.classList.contains("open");
+          musicPopover.classList.toggle("open", opening);
+          if (opening && !audioState.playing) {
+            startCurrentAudio();
+          }
+        });
+      }
 
       musicCloseBtn.addEventListener("click", () => {
         musicPopover.classList.remove("open");
@@ -4395,7 +4484,7 @@
         if (
           musicPopover.classList.contains("open") &&
           !musicPopover.contains(e.target) &&
-          !btnAudio.contains(e.target)
+          (!btnAudio || !btnAudio.contains(e.target))
         ) {
           musicPopover.classList.remove("open");
         }
@@ -4425,11 +4514,13 @@
       }
       syncInputsFromState();
 
-      btnCustom.addEventListener("click", () => {
-        syncInputsFromState();
-        copyFeedback.textContent = "";
-        modalBackdrop.classList.add("open");
-      });
+      if (btnCustom) {
+        btnCustom.addEventListener("click", () => {
+          syncInputsFromState();
+          copyFeedback.textContent = "";
+          modalBackdrop.classList.add("open");
+        });
+      }
 
       document.getElementById("modal-close").addEventListener("click", () => {
         modalBackdrop.classList.remove("open");
@@ -4531,7 +4622,7 @@
 
       function renderPhotoThumbs() {
         photoCountLabel.textContent = `(${photos.length} ảnh)`;
-        btnPhotos.classList.toggle("on", photos.length > 0);
+        if (btnPhotos) btnPhotos.classList.toggle("on", photos.length > 0);
         photoThumbsEl.innerHTML = "";
         photos.forEach((item, idx) => {
           const wrap = document.createElement("div");
@@ -4566,6 +4657,7 @@
         el.style.opacity = "0";
         el.style.pointerEvents = "none";
         const imgEl = document.createElement("img");
+        imgEl.decoding = "async";
         imgEl.src = src;
         imgEl.alt = "";
         el.appendChild(imgEl);
@@ -5183,7 +5275,6 @@
 
           const behindDim = smoothstep(camDist + 1.9, camDist - 0.8, cw);
           const depthAlpha = sb > 0.5 ? (0.72 + 0.28 * behindDim) : (0.46 + 0.52 * behindDim);
-          const bright = sb > 0.5 ? 1.0 : (0.72 + 0.30 * behindDim);
           const sway = Math.sin(realTime * 1.15 + i * 2.1) * 5.0 + (1.0 - eased) * (i % 2 === 0 ? -18.0 : 18.0);
           const yaw = Math.sin(curAng + realTime * 0.3) * 14.0 + (1.0 - eased) * 32.0;
 
@@ -5191,18 +5282,19 @@
           item.el.style.zIndex = String(Math.round(500 - cw * 30));
           item.el.style.opacity = (appear * depthAlpha * fadeAlpha * finalePhotoFade).toFixed(3);
           item.el.style.pointerEvents = !item.dismissed && !state.finaleActive && u > 0.45 ? "auto" : "none";
-          item.el.style.filter = `brightness(${bright.toFixed(2)})`;
           item.el.style.transform =
             `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) ` +
             `scale(${sc.toFixed(3)}) rotateZ(${sway.toFixed(1)}deg) rotateY(${yaw.toFixed(1)}deg)`;
         }
       }
 
-      btnPhotos.addEventListener("click", (e) => {
-        e.stopPropagation();
-        musicPopover.classList.remove("open");
-        photoPopover.classList.toggle("open");
-      });
+      if (btnPhotos) {
+        btnPhotos.addEventListener("click", (e) => {
+          e.stopPropagation();
+          musicPopover.classList.remove("open");
+          photoPopover.classList.toggle("open");
+        });
+      }
       photoCloseBtn.addEventListener("click", () => photoPopover.classList.remove("open"));
       btnUploadPhotos.addEventListener("click", () => inpPhotoFiles.click());
       inpPhotoFiles.addEventListener("change", () => {
@@ -5229,7 +5321,7 @@
         if (
           photoPopover.classList.contains("open") &&
           !photoPopover.contains(e.target) &&
-          !btnPhotos.contains(e.target)
+          (!btnPhotos || !btnPhotos.contains(e.target))
         ) {
           photoPopover.classList.remove("open");
         }

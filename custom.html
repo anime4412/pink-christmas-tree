@@ -894,7 +894,7 @@ Chúc em luôn rạng rỡ, an yên suốt mùa đông này.</textarea>
           </div>
           <audio id="audio-preview-player" controls preload="metadata"></audio>
         </div>
-        <span class="audio-file-note" id="audio-file-note">Nhạc sẽ tự động phát khi người nhận bấm mở hộp quà (nên dùng file ≤ 3MB để link gọn).</span>
+        <span class="audio-file-note" id="audio-file-note">Nhạc sẽ tự động phát khi người nhận bấm mở hộp quà (khuyên dùng ≤ 8MB, tối đa 15MB).</span>
       </div>
     </section>
 
@@ -1063,17 +1063,19 @@ Chúc em luôn bình an và mỉm cười thật tươi nhé.</textarea>
       </div>
     </section>
 
-    <!-- 7. DANH SÁCH LINK ĐÃ XUẤT & CÀI ĐẶT RÚT GỌN NÂNG CAO -->
+    <!-- 7. DANH SÁCH LINK ĐÃ XUẤT & CÀI ĐẶT NÂNG CAO -->
     <section class="section-card">
       <div class="sec-head">
-        <span class="sec-label">7. Link ngắn &amp; Lịch sử đã xuất</span>
+        <span class="sec-label">7. Link ngắn đã xuất cho từng người</span>
         <button type="button" class="btn-xs del" id="btn-clear-history" style="display:none">Xóa lịch sử</button>
       </div>
-      <div class="field">
-        <label for="f-gist-token">GitHub Gist Token (chỉ cần nếu muốn xuất link ngắn 20 ký tự khi có kèm file nhạc MP3 nặng)</label>
-        <input id="f-gist-token" type="password" placeholder="ghp_... (tùy chọn, chỉ lưu trên trình duyệt của bạn)" autocomplete="off" />
-      </div>
       <div class="saved-list" id="saved-list"></div>
+      <details style="margin-top:4px">
+        <summary style="font-size:12px;color:var(--muted);cursor:pointer">Tùy chọn nâng cao (GitHub Gist Token nếu muốn lưu riêng)</summary>
+        <div class="field" style="margin-top:8px">
+          <input id="f-gist-token" type="password" placeholder="ghp_... (không bắt buộc — mặc định hệ thống tự xuất link ngắn)" autocomplete="off" />
+        </div>
+      </details>
     </section>
   </main>
 
@@ -1452,8 +1454,8 @@ Chúc em luôn bình an và mỉm cười thật tươi nhé.</textarea>
       inpCustomAudioFile.addEventListener("change", () => {
         const f = inpCustomAudioFile.files && inpCustomAudioFile.files[0];
         if (!f) return;
-        if (f.size > 8 * 1024 * 1024) {
-          audioFileNote.textContent = "File quá lớn (> 8MB). Vui lòng chọn file nhẹ hơn để tạo link ổn định.";
+        if (f.size > 15 * 1024 * 1024) {
+          audioFileNote.textContent = "File quá lớn (> 15MB). Vui lòng chọn file nhẹ hơn để tải lên nhanh và ổn định.";
           inpCustomAudioFile.value = "";
           return;
         }
@@ -1669,7 +1671,80 @@ Chúc em luôn bình an và mỉm cười thật tươi nhé.</textarea>
         return data && data.id ? data.id : null;
       }
 
-      async function buildShortShareUrl(payload) {
+      async function writeIndexedPreview(payload) {
+        return new Promise((resolve) => {
+          try {
+            const req = indexedDB.open("noel_preview_db", 1);
+            req.onupgradeneeded = () => {
+              if (!req.result.objectStoreNames.contains("cards")) {
+                req.result.createObjectStore("cards");
+              }
+            };
+            req.onsuccess = () => {
+              try {
+                const db = req.result;
+                const tx = db.transaction("cards", "readwrite");
+                tx.objectStore("cards").put(payload, "latest");
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+              } catch { resolve(false); }
+            };
+            req.onerror = () => resolve(false);
+          } catch { resolve(false); }
+        });
+      }
+
+      async function pastefyCreateSingle(title, content) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const r = await fetch("https://pastefy.app/api/v2/paste", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ title, content, visibility: "UNLISTED" }),
+              signal: AbortSignal.timeout(20000)
+            });
+            if (r.ok) {
+              const j = await r.json();
+              const id = j && j.paste && j.paste.id;
+              if (id) return id;
+            }
+          } catch {}
+        }
+        return null;
+      }
+
+      async function uploadToPastefy(json, recName, onProgress) {
+        const CHUNK_SIZE = 420000;
+        if (json.length <= CHUNK_SIZE) {
+          if (onProgress) onProgress(0, 1);
+          const id = await pastefyCreateSingle(`noel_${recName}`, json);
+          if (id && onProgress) onProgress(1, 1);
+          return id;
+        }
+        const chunks = [];
+        for (let i = 0; i < json.length; i += CHUNK_SIZE) {
+          chunks.push(json.slice(i, i + CHUNK_SIZE));
+        }
+        if (chunks.length > 52) return null; // ~21 MB JSON safety cap
+        const ids = new Array(chunks.length);
+        let done = 0;
+        if (onProgress) onProgress(0, chunks.length);
+        for (let i = 0; i < chunks.length; i += 3) {
+          const batch = chunks.slice(i, i + 3);
+          const res = await Promise.all(
+            batch.map((ch, idx) => pastefyCreateSingle(`noel_${recName}_${i + idx}`, ch))
+          );
+          for (let j = 0; j < res.length; j++) {
+            if (!res[j]) return null;
+            ids[i + j] = res[j];
+            done++;
+          }
+          if (onProgress) onProgress(done, chunks.length);
+        }
+        return await pastefyCreateSingle(`noel_manifest_${recName}`, JSON.stringify({ _pfChunks: ids }));
+      }
+
+      async function buildShortShareUrl(payload, onProgress) {
         const base = getPublicShareBase();
         const json = JSON.stringify(payload);
         const recName = (payload.finalLetter && payload.finalLetter.recipient) || "Em";
@@ -1679,8 +1754,9 @@ Chúc em luôn bình an và mỉm cười thật tươi nhé.</textarea>
         if (queryUrl.length <= 4500) {
           const short = await shortenViaIsGd(queryUrl);
           return {
+            ok: true,
             url: short || queryUrl,
-            note: short ? "Link ngắn vĩnh viễn đã sẵn sàng!" : "Đã nén gọn đường link."
+            note: short ? "Link ngắn vĩnh viễn (~20 ký tự) đã sẵn sàng!" : "Đã nén gọn đường link."
           };
         }
 
@@ -1691,28 +1767,49 @@ Chúc em luôn bình an và mỉm cười thật tươi nhé.</textarea>
             const gistUrl = `${base}?g=${gistId}`;
             const short = await shortenViaIsGd(gistUrl);
             return {
+              ok: true,
               url: short || gistUrl,
               note: "Đã lưu qua GitHub Gist và rút gọn thành link ngắn vĩnh viễn!"
             };
           }
         }
 
+        // Primary anonymous cloud store supporting multi-user parallel uploads up to ~15MB MP3 + photos
+        const pfId = await uploadToPastefy(json, recName, onProgress);
+        if (pfId) {
+          const pfUrl = `${base}?p=${pfId}`;
+          const short = await shortenViaIsGd(pfUrl);
+          return {
+            ok: true,
+            url: short || pfUrl,
+            note: "Đã xuất link ngắn thành công!"
+          };
+        }
+
+        // Backup cloud store for <= 390KB cards
         const dpasteId = await uploadToDpasteChunks(json);
         if (dpasteId) {
           const cloudUrl = `${base}?c=${dpasteId}`;
           const short = await shortenViaIsGd(cloudUrl);
           return {
+            ok: true,
             url: short || cloudUrl,
             note: "Đã lưu dữ liệu thiệp và tạo link ngắn!"
           };
         }
 
         const hashFallback = `${base}#${compressed.key}=${compressed.data}`;
+        if (hashFallback.length > 1800000) {
+          return {
+            ok: false,
+            url: "",
+            note: "Không thể tải dữ liệu nhạc/ảnh lên máy chủ (link gốc > 2MB sẽ bị trình duyệt cắt). Hãy thử bấm Xuất lại hoặc chọn file nhạc nhẹ hơn."
+          };
+        }
         return {
+          ok: true,
           url: hashFallback,
-          note: json.length > 390000
-            ? "Dữ liệu (>380KB, có nhạc/nhiều ảnh) quá lớn để rút gọn ẩn danh — hãy nhập GitHub Gist Token ở mục 7 để xuất link ngắn 20 ký tự."
-            : "Không kết nối được máy chủ rút gọn — tạm dùng link đầy đủ."
+          note: "Không kết nối được máy chủ rút gọn — tạm dùng link đầy đủ."
         };
       }
 
@@ -1824,8 +1921,14 @@ Chúc em luôn bình an và mỉm cười thật tươi nhé.</textarea>
       document.getElementById("btn-preview").addEventListener("click", async () => {
         const win = window.open("", "_blank");
         const payload = buildPayload();
-        const compressed = await encodeGzipPayload(payload);
-        const url = `${getLocalIndexBase()}#${compressed.key}=${compressed.data}`;
+        const stored = await writeIndexedPreview(payload);
+        let url;
+        if (stored) {
+          url = `${getLocalIndexBase()}?preview=1`;
+        } else {
+          const compressed = await encodeGzipPayload(payload);
+          url = `${getLocalIndexBase()}#${compressed.key}=${compressed.data}`;
+        }
         if (win) win.location.href = url;
         else window.open(url, "_blank", "noopener");
       });
@@ -1837,9 +1940,23 @@ Chúc em luôn bình an và mỉm cười thật tươi nhé.</textarea>
         btnExport.textContent = "Đang tạo link ngắn...";
         try {
           const payload = buildPayload();
-          const result = await buildShortShareUrl(payload);
-          const url = result.url;
+          const result = await buildShortShareUrl(payload, (done, total) => {
+            btnExport.textContent = total > 1
+              ? `Đang tải lên (${done}/${total})...`
+              : "Đang xuất link ngắn...";
+          });
           const recName = payload.finalLetter.recipient || "Người thương";
+          if (!result.ok || !result.url) {
+            exportBadge.textContent = `Dành riêng cho: ${recName}`;
+            lastExportedUrl = "";
+            exportUrlBox.textContent = result.note;
+            btnOpenUrl.href = "#";
+            qrWrap.classList.remove("shown");
+            exportToast.textContent = result.note;
+            exportModal.classList.add("open");
+            return;
+          }
+          const url = result.url;
           saveHistoryEntry(recName, url, payload);
 
           exportBadge.textContent = `Dành riêng cho: ${recName}`;
