@@ -2,7 +2,10 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#020105" />
   <title>noel.js — 3D Pink Particle Christmas Tree</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,6 +30,7 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      -webkit-tap-highlight-color: transparent;
     }
 
     html,
@@ -34,10 +38,13 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
       background: var(--bg);
       color: var(--ink);
       font-family: "Noto Serif SC", "PingFang SC", "Microsoft YaHei", serif;
       user-select: none;
+      -webkit-user-select: none;
       -webkit-font-smoothing: antialiased;
     }
 
@@ -46,6 +53,7 @@
       inset: 0;
       width: 100vw;
       height: 100vh;
+      height: 100dvh;
       display: block;
       cursor: grab;
       touch-action: none;
@@ -58,7 +66,7 @@
     /* Top Floating Hint Note */
     #top-note {
       position: fixed;
-      top: clamp(14px, 2.6vh, 24px);
+      top: max(12px, calc(env(safe-area-inset-top) + 8px));
       left: 50%;
       transform: translateX(-50%) translateY(-4px);
       z-index: 10;
@@ -266,7 +274,7 @@
       --env-stroke: #8c485e;
       position: fixed;
       left: 50%;
-      bottom: clamp(26px, 6.8vh, 60px);
+      bottom: max(24px, calc(5.8dvh + env(safe-area-inset-bottom)));
       transform: translateX(-50%) scale(0.75);
       width: 112px;
       height: 82px;
@@ -672,7 +680,7 @@
     #open-hint {
       position: fixed;
       left: 50%;
-      bottom: clamp(28px, 7.5vh, 66px);
+      bottom: max(26px, calc(6.5dvh + env(safe-area-inset-bottom)));
       transform: translateX(-50%);
       z-index: 22;
       border: 1px solid rgba(255, 198, 226, 0.45);
@@ -1545,14 +1553,15 @@
     /* Responsive Mobile Layout */
     @media (max-width: 820px) {
       #top-note {
-        font-size: 12px;
-        top: 12px;
+        font-size: 12.5px;
+        top: max(10px, calc(env(safe-area-inset-top) + 6px));
+        max-width: calc(100vw - 24px);
       }
 
       #greeting-panel {
         left: 50%;
         top: auto;
-        bottom: 24px;
+        bottom: max(18px, calc(env(safe-area-inset-bottom) + 14px));
         transform: translateX(-50%);
         width: 92vw;
         max-width: 92vw;
@@ -1560,9 +1569,9 @@
       }
 
       #greeting-title {
-        font-size: clamp(28px, 7.6vw, 40px);
-        padding: 18px 24px;
-        margin: -18px -24px;
+        font-size: clamp(28px, 7.8vw, 42px);
+        padding: 16px 20px;
+        margin: -16px -20px;
       }
 
       #greeting-to {
@@ -1572,13 +1581,13 @@
 
       #greeting-lines {
         margin-top: 6px;
-        font-size: 11.8px;
+        font-size: 12px;
         line-height: 1.62;
       }
 
       #ending-panel {
         left: 50%;
-        top: clamp(20px, 5vh, 46px);
+        top: max(18px, calc(env(safe-area-inset-top) + 14px));
         transform: translateX(-50%);
         width: 90vw;
         max-width: 90vw;
@@ -1591,8 +1600,56 @@
 
       #ending-lines {
         margin-top: 8px;
-        font-size: 12.2px;
-        line-height: 1.68;
+        font-size: 12.5px;
+        line-height: 1.72;
+      }
+
+      .float-letter {
+        width: 88px;
+        height: 76px;
+        padding: 6px;
+      }
+
+      .letter-env-hero {
+        width: clamp(110px, 30vw, 150px);
+        height: clamp(98px, 27vw, 134px);
+        margin-bottom: 12px;
+      }
+
+      .letter-paper {
+        min-height: 160px;
+        max-height: 56dvh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 26px 20px;
+        border-radius: 20px;
+      }
+
+      #letter-wish-text {
+        font-size: 16.5px;
+        line-height: 1.72;
+      }
+
+      .final-stationery-wrap {
+        width: min(94vw, 460px);
+      }
+
+      .final-stationery {
+        max-height: 82dvh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 24px 18px 22px;
+        border-radius: 18px;
+      }
+
+      #final-body {
+        font-size: 14.5px;
+        line-height: 29px;
+      }
+
+      #lightbox-img {
+        max-width: 92vw;
+        max-height: 80dvh;
       }
 
       #music-popover,
@@ -2228,12 +2285,15 @@
       }
       rebuildGreetingDOM();
 
+      let overlayRevealDone = false;
       function updateOverlays(t) {
         if (state.finaleActive) {
+          overlayRevealDone = false;
           if (topNoteEl) topNoteEl.classList.remove("visible");
           if (greetingPanelEl) greetingPanelEl.classList.add("faded-out");
           return;
         }
+        if (overlayRevealDone) return;
         if (greetingPanelEl) greetingPanelEl.classList.remove("faded-out");
         if (topNoteEl) {
           topNoteEl.classList.toggle("visible", Boolean(state.topNote.trim()) && ((!state.waitingForOpen && t >= 2.6) || state.scatterBlend > 0.2));
@@ -2259,7 +2319,15 @@
         for (let i = 0; i < n; i++) {
           greetingLineEls[i].classList.toggle("shown", t >= 13.2 + i * step);
         }
+        if (t >= 17.6 && !state.waitingForOpen) {
+          overlayRevealDone = true;
+        }
       }
+
+      // Adaptive mobile GPU profile for locked smooth 60fps on phones
+      const isMobileDevice =
+        (navigator.maxTouchPoints > 0 && Math.min(window.innerWidth, window.innerHeight) <= 920) ||
+        /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
       // -----------------------------------------------------------------------
       // 3. WebGL2 Context, Utilities & Dual-Scale HDR Bloom Pipeline
@@ -2422,7 +2490,7 @@
       function resizeTargets() {
         cssW = window.innerWidth || 1;
         cssH = window.innerHeight || 1;
-        dpr = Math.min(window.devicePixelRatio || 1, 1.65);
+        dpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.35 : 1.65);
         const cw = Math.max(2, Math.floor(cssW * dpr));
         const ch = Math.max(2, Math.floor(cssH * dpr));
         if (canvas.width === cw && canvas.height === ch && sceneFBO) return;
@@ -2601,9 +2669,12 @@
       function generateParticles() {
         const rand = mulberry32(20261225);
         const list = [];
+        const pDensity = isMobileDevice ? 0.56 : 1.0;
+        const pSizeBoost = isMobileDevice ? 1.16 : 1.0;
+        const scaledCount = (n) => Math.max(120, Math.round(n * pDensity));
 
         function pushP(sx, sy, sz, tx, ty, tz, gx, gy, gz, prog, size, cmix, alpha, type) {
-          list.push(sx, sy, sz, tx, ty, tz, gx, gy, gz, prog, size, cmix, alpha, type);
+          list.push(sx, sy, sz, tx, ty, tz, gx, gy, gz, prog, size * pSizeBoost, cmix, alpha, type);
         }
 
         function sampleAndromedaGalaxy() {
@@ -2666,8 +2737,9 @@
           return [r * Math.cos(theta), y, r * Math.sin(theta)];
         }
 
-        // A. Ambient Night-Sky Snow & Stars (1,800)
-        for (let i = 0; i < 1800; i++) {
+        // A. Ambient Night-Sky Snow & Stars
+        const SNOW_COUNT = scaledCount(1800);
+        for (let i = 0; i < SNOW_COUNT; i++) {
           const x = (rand() - 0.5) * 15.0;
           const y = (rand() - 0.5) * 9.4;
           const z = (rand() - 0.5) * 8.0 - 1.0;
@@ -2677,9 +2749,10 @@
           pushP(x, y, z, x, y, z, x, y, z, rand(), size, rand(), alpha, 0.0);
         }
 
-        // B. Rising Light Spiral Filament (1,600) — active during 1.88s..4.65s
-        for (let i = 0; i < 1600; i++) {
-          const u = i / 1600;
+        // B. Rising Light Spiral Filament — active during 1.88s..4.65s
+        const SPIRAL_COUNT = scaledCount(1600);
+        for (let i = 0; i < SPIRAL_COUNT; i++) {
+          const u = i / SPIRAL_COUNT;
           const turns = 3.1;
           const ang = u * Math.PI * 2 * turns + 0.6;
           const rad = (0.04 + Math.sin(u * Math.PI) * 0.32) * (1.0 - 0.35 * u);
@@ -2721,9 +2794,10 @@
         const Y_MAX = 2.12;
         const H = Y_MAX - Y_MIN;
 
-        // C1. Soft Volumetric Velvet Pink Under-Body (14,000, aType = 9.0)
+        // C1. Soft Volumetric Velvet Pink Under-Body (aType = 9.0)
         // Eliminates hollow black gaps inside the tree silhouette
-        for (let i = 0; i < 14000; i++) {
+        const UNDER_BODY_COUNT = scaledCount(14000);
+        for (let i = 0; i < UNDER_BODY_COUNT; i++) {
           const [sx, sy, sz] = sampleFloorNebula();
           const gp = sampleAndromedaGalaxy();
           const h = 1.0 - Math.pow(1.0 - rand(), 0.68);
@@ -2752,8 +2826,9 @@
           );
         }
 
-        // C2. Ultra-Dense Structured Drooping Pine Boughs (72,000, aType = 2.0 outer / 3.0 mid)
-        for (let i = 0; i < 72000; i++) {
+        // C2. Ultra-Dense Structured Drooping Pine Boughs (aType = 2.0 outer / 3.0 mid)
+        const BOUGH_COUNT = scaledCount(72000);
+        for (let i = 0; i < BOUGH_COUNT; i++) {
           const [sx, sy, sz] = sampleFloorNebula();
           const gp = sampleAndromedaGalaxy();
 
@@ -2799,8 +2874,9 @@
           );
         }
 
-        // C3. Razor-Sharp Diamond Star-Glints (4,500, aType = 4.0)
-        for (let i = 0; i < 4500; i++) {
+        // C3. Razor-Sharp Diamond Star-Glints (aType = 4.0)
+        const SPARKLE_COUNT = scaledCount(4500);
+        for (let i = 0; i < SPARKLE_COUNT; i++) {
           const [sx, sy, sz] = sampleFloorNebula();
           const gp = sampleAndromedaGalaxy();
 
@@ -2837,8 +2913,8 @@
           );
         }
 
-        // D. Swirling Multi-Arm Milky Way Galaxy Ring Right Under Tree Base (30,000, aType = 5.0)
-        const GALAXY_BASE_COUNT = 30000;
+        // D. Swirling Multi-Arm Milky Way Galaxy Ring Right Under Tree Base (aType = 5.0)
+        const GALAXY_BASE_COUNT = scaledCount(30000);
         const ARMS = 4;
         for (let i = 0; i < GALAXY_BASE_COUNT; i++) {
           const [sx, sy, sz] = sampleFloorNebula();
@@ -2895,8 +2971,8 @@
           );
         }
 
-        // E. Flush, Velvety Glowing Pink Spiral Ribbon (12,000, aType = 6.0)
-        const RIBBON_COUNT = 12000;
+        // E. Flush, Velvety Glowing Pink Spiral Ribbon (aType = 6.0)
+        const RIBBON_COUNT = scaledCount(12000);
         for (let i = 0; i < RIBBON_COUNT; i++) {
           const u = i / RIBBON_COUNT;
           const turns = 4.45;
@@ -2947,8 +3023,8 @@
           );
         }
 
-        // F. Dense, Fully-Filled Sparkling 3D Heart Topper (5,200, aType = 7.0 rim / 8.0 fill)
-        const HEART_COUNT = 5200;
+        // F. Dense, Fully-Filled Sparkling 3D Heart Topper (aType = 7.0 rim / 8.0 fill)
+        const HEART_COUNT = scaledCount(5200);
         for (let i = 0; i < HEART_COUNT; i++) {
           const isRim = i < HEART_COUNT * 0.38;
           const tParam = rand() * Math.PI * 2;
@@ -3976,42 +4052,69 @@
           renderScenePass(projMat, viewMat, eyeVec, th, seqTime, realTime);
         }
 
-        if (!state.paused) {
+        if (!state.paused && !document.hidden) {
           requestAnimationFrame(tick);
         }
       }
 
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && !state.paused) {
+          lastPerf = performance.now();
+          requestAnimationFrame(tick);
+        }
+      });
+
       requestAnimationFrame(tick);
 
       // -----------------------------------------------------------------------
-      // 9. Camera Orbit + Gift Click + Keyboard + Controls Dock
+      // 9. Camera Orbit + 2-Finger Pinch Zoom + Gift Click + Keyboard
       // -----------------------------------------------------------------------
       let downX = 0, downY = 0;
+      const activePointers = new Map();
+      let pinchStartDist = 0;
+      let pinchStartZoom = 1.0;
 
       function openGiftBox() {
         if (!state.waitingForOpen) return;
         state.waitingForOpen = false;
+        overlayRevealDone = false;
         state.t = Math.max(state.t, 1.38);
         canvas.style.cursor = "grab";
-        const hintEl = document.getElementById("open-hint");
-        if (hintEl) hintEl.classList.remove("visible");
+        if (openHintEl) openHintEl.classList.remove("visible");
         if (state.customAudioUrl && !audioState.playing && typeof startCurrentAudio === "function") {
           startCurrentAudio();
         }
       }
 
-      document.getElementById("open-hint").addEventListener("click", openGiftBox);
+      if (openHintEl) openHintEl.addEventListener("click", openGiftBox);
 
       canvas.addEventListener("pointerdown", (e) => {
-        state.dragging = true;
-        downX = e.clientX;
-        downY = e.clientY;
-        state.lastPointerX = e.clientX;
-        state.lastPointerY = e.clientY;
-        canvas.setPointerCapture(e.pointerId);
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        try { canvas.setPointerCapture(e.pointerId); } catch {}
+        if (activePointers.size === 1) {
+          state.dragging = true;
+          downX = e.clientX;
+          downY = e.clientY;
+          state.lastPointerX = e.clientX;
+          state.lastPointerY = e.clientY;
+        } else if (activePointers.size === 2) {
+          state.dragging = false;
+          const pts = Array.from(activePointers.values());
+          pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+          pinchStartZoom = state.targetZoom;
+        }
       });
 
       canvas.addEventListener("pointermove", (e) => {
+        if (activePointers.has(e.pointerId)) {
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+          state.targetZoom = clamp(pinchStartZoom * (pinchStartDist / dist), 0.62, 1.55);
+          return;
+        }
         if (!state.dragging) {
           if (state.waitingForOpen) {
             const dBox = Math.hypot(e.clientX - state.boxScreenX, e.clientY - state.boxScreenY);
@@ -4029,19 +4132,29 @@
         state.targetPitch = clamp(state.targetPitch + dy * 0.0045, -0.42, 0.58);
       });
 
-      canvas.addEventListener("pointerup", (e) => {
-        const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
-        state.dragging = false;
-        if (state.waitingForOpen && moved < 10) {
-          const dBox = Math.hypot(e.clientX - state.boxScreenX, e.clientY - state.boxScreenY);
-          if (dBox <= state.boxHitRadius) {
-            openGiftBox();
+      function onPointerEnd(e) {
+        const wasSingle = activePointers.size === 1 && activePointers.has(e.pointerId);
+        activePointers.delete(e.pointerId);
+        if (activePointers.size === 1) {
+          const rem = Array.from(activePointers.values())[0];
+          state.dragging = true;
+          state.lastPointerX = rem.x;
+          state.lastPointerY = rem.y;
+        } else {
+          state.dragging = false;
+        }
+        if (wasSingle && e.type === "pointerup" && state.waitingForOpen) {
+          const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+          if (moved < 14) {
+            const dBox = Math.hypot(e.clientX - state.boxScreenX, e.clientY - state.boxScreenY);
+            if (dBox <= state.boxHitRadius) {
+              openGiftBox();
+            }
           }
         }
-      });
-      canvas.addEventListener("pointercancel", () => {
-        state.dragging = false;
-      });
+      }
+      canvas.addEventListener("pointerup", onPointerEnd);
+      canvas.addEventListener("pointercancel", onPointerEnd);
 
       canvas.addEventListener(
         "wheel",
@@ -4067,6 +4180,7 @@
         state.finaleActive = false;
         state.finaleTime = 0;
         state.finalLetterOpened = false;
+        overlayRevealDone = false;
         state.manualScatter = false;
         if (btnScatter) btnScatter.classList.remove("on");
         for (let i = 0; i < photos.length; i++) {

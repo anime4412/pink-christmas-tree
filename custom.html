@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0910" />
   <title>Bảng Tùy Chỉnh Chi Tiết Thiệp Giáng Sinh — Xuất Link Riêng</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -28,15 +29,17 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      -webkit-tap-highlight-color: transparent;
     }
 
     body {
       min-height: 100vh;
+      min-height: 100dvh;
       background: radial-gradient(circle at 20% 0%, #231126 0%, var(--bg) 55%);
       color: var(--ink);
       font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
       line-height: 1.5;
-      padding: 20px 14px 112px;
+      padding: 18px 14px calc(108px + env(safe-area-inset-bottom));
       -webkit-font-smoothing: antialiased;
     }
 
@@ -161,6 +164,7 @@
 
     input[type="text"],
     input[type="url"],
+    input[type="password"],
     textarea,
     select {
       width: 100%;
@@ -649,7 +653,7 @@
       border-top: 1px solid var(--border);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      padding: 12px 16px;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
     }
 
     .sticky-inner {
@@ -717,6 +721,9 @@
 
     .export-card {
       width: min(460px, 100%);
+      max-height: 90dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       background: #17111f;
       border: 1px solid var(--border-strong);
       border-radius: 20px;
@@ -807,6 +814,64 @@
       color: #8fffd2;
       min-height: 16px;
       text-align: center;
+    }
+
+    @media (max-width: 680px) {
+      body {
+        padding: 14px 10px calc(100px + env(safe-area-inset-bottom));
+      }
+
+      .section-card {
+        padding: 15px 13px;
+        border-radius: 14px;
+      }
+
+      input[type="text"],
+      input[type="url"],
+      input[type="password"],
+      textarea,
+      select,
+      .letter-item-card textarea {
+        font-size: 16px !important;
+      }
+
+      .env-option {
+        padding: 10px 4px;
+        font-size: 11.5px;
+      }
+
+      .env-option svg {
+        width: 50px;
+        height: 36px;
+      }
+
+      .url-inline {
+        flex-direction: column;
+      }
+
+      .url-inline .btn-mini {
+        width: 100%;
+        padding: 10px 12px;
+      }
+
+      .btn-preview,
+      .btn-export {
+        min-height: 44px;
+      }
+
+      .sticky-inner {
+        gap: 8px;
+      }
+
+      .btn-preview {
+        padding: 10px 12px;
+        font-size: 13px;
+      }
+
+      .btn-export {
+        padding: 10px 12px;
+        font-size: 13.5px;
+      }
     }
   </style>
 </head>
