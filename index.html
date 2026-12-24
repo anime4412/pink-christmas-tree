@@ -2075,7 +2075,9 @@
       const isPausedParam = params.get("paused") === "1";
       const isCleanParam = params.get("clean") === "1";
       const initialScatter = params.get("scatter") === "1";
-      const disableDemoPhotos = hashData ? Boolean(hashData.noDemoPhotos) : params.get("demoPhotos") === "0";
+      const disableDemoPhotos = hashData
+        ? (!hashData.useDemoPhotos && (Boolean(hashData.noDemoPhotos) || !Array.isArray(hashData.photos) || hashData.photos.length === 0))
+        : params.get("demoPhotos") === "0";
       const paramPhotos = hashData && Array.isArray(hashData.photos)
         ? hashData.photos.filter((s) => typeof s === "string" && /^(https?:\/\/|data:image\/)/i.test(s))
         : (params.get("photos")

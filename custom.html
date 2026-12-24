@@ -994,8 +994,8 @@ Chúc em luôn rạng rỡ, an yên suốt mùa đông này.</textarea>
         <button type="button" class="btn-mini" id="btn-add-photo-url">Thêm link</button>
       </div>
       <label class="check-row">
-        <input id="f-keep-demo" type="checkbox" checked />
-        <span>Nếu chưa thêm ảnh riêng, tự dùng 6 ảnh minh họa mùa đông mặc định</span>
+        <input id="f-keep-demo" type="checkbox" />
+        <span>Nếu không thêm ảnh riêng, tự gắn 6 ảnh minh họa mùa đông mặc định</span>
       </label>
     </section>
 
@@ -1607,7 +1607,9 @@ Chúc em luôn bình an và mỉm cười thật tươi nhé.</textarea>
         }
         if (customPhotos.length) {
           payload.photos = customPhotos;
-        } else if (!fKeepDemo.checked) {
+        } else if (fKeepDemo.checked) {
+          payload.useDemoPhotos = true;
+        } else {
           payload.noDemoPhotos = true;
         }
         if (finalLetterPhoto) {
@@ -1635,7 +1637,7 @@ Chúc em luôn bình an và mỉm cười thật tươi nhé.</textarea>
           renderTreeLetters();
         }
         customPhotos = Array.isArray(p.photos) ? [...p.photos] : [];
-        fKeepDemo.checked = !p.noDemoPhotos;
+        fKeepDemo.checked = Boolean(p.useDemoPhotos);
         renderPhotoGrid();
         const fl = p.finalLetter || {};
         fSender.value = fl.sender || "Anh";
